@@ -1,0 +1,91 @@
+
+import cv2
+import face_recognition
+import csv
+from datetime import datetime
+
+# Load student image
+image = face_recognition.load_image_file("student.jpg")
+known_encoding = face_recognition.face_encodings(image)[0]
+
+# Student details
+student_name = "Prasanna"
+
+# Open attendance file
+file = open("attendance.csv", "a", newline="")
+writer = csv.writer(file)
+
+# Open webcam
+camera = cv2.VideoCapture(0)
+
+marked = False
+
+while True:
+
+    ret, frame = camera.read()
+
+    if not ret:
+        break
+
+    # Convert image
+    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+
+    # Detect faces
+    faces = face_recognition.face_locations(rgb)
+    encodings = face_recognition.face_encodings(rgb, faces)
+
+    for encoding, location in zip(encodings, faces):
+
+        result = face_recognition.compare_faces(
+            [known_encoding], encoding
+        )
+
+        top, right, bottom, left = location
+
+        if result[0]:
+
+            name = student_name
+
+            if not marked:
+                now = datetime.now()
+
+                writer.writerow([
+                    name,
+                    now.strftime("%Y-%m-%d"),
+                    now.strftime("%H:%M:%S")
+                ])
+
+                file.flush()
+                marked = True
+
+            color = (0, 255, 0)
+
+        else:
+            name = "Unknown"
+            color = (0, 0, 255)
+
+        # Draw rectangle
+        cv2.rectangle(
+            frame,
+            (left, top),
+            (right, bottom),
+            color, 2
+        )
+
+        cv2.putText(
+            frame,
+            name,
+            (left, top - 10),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            color, 2
+        )
+
+    cv2.imshow("Face Recognition Attendance", frame)
+
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break
+
+camera.release()
+file.close()
+cv2.destroyAllWindows()
